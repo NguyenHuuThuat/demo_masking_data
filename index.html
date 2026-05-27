@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VCB · Công cụ Khử cá nhân hóa dữ liệu (Offline)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #f5f7fa; color: #1f2937; line-height: 1.5; }
+  header { background: linear-gradient(135deg, #006633 0%, #008c4a 100%); color: white; padding: 18px 28px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  header h1 { font-size: 22px; }
+  header p { font-size: 13px; opacity: .92; margin-top: 4px; }
+  .badge-offline { display: inline-block; background: rgba(255,255,255,.18); padding: 2px 10px; border-radius: 10px; font-size: 11px; margin-left: 8px; }
+  .container { max-width: 1300px; margin: 0 auto; padding: 20px; }
+
+  .warning-box { background: #fff7ed; border-left: 4px solid #f59e0b; padding: 10px 14px; margin-bottom: 18px; font-size: 13px; border-radius: 4px; }
+  .warning-box strong { color: #b45309; }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 2px solid #e5e7eb; margin-bottom: 20px; }
+  .tab { background: none; border: none; padding: 10px 18px; font-size: 14px; font-weight: 600; color: #6b7280; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all .15s; }
+  .tab:hover { color: #006633; }
+  .tab.active { color: #006633; border-bottom-color: #006633; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .card { background: white; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.05); border: 1px solid #e5e7eb; }
+  .card h3 { font-size: 14px; color: #374151; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+
+  textarea { width: 100%; min-height: 240px; padding: 12px; font-family: "Consolas", "Monaco", monospace; font-size: 13px; border: 1px solid #d1d5db; border-radius: 6px; resize: vertical; line-height: 1.55; }
+  textarea:focus { outline: none; border-color: #006633; box-shadow: 0 0 0 3px rgba(0,102,51,.1); }
+  textarea[readonly] { background: #f9fafb; }
+
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button { background: #006633; color: white; border: none; padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s; }
+  button:hover { background: #00592c; }
+  button.secondary { background: white; color: #006633; border: 1px solid #006633; }
+  button.secondary:hover { background: #f0fdf4; }
+  button.danger { background: #dc2626; }
+  button.danger:hover { background: #b91c1c; }
+  button:disabled { background: #d1d5db; cursor: not-allowed; }
+
+  details { margin-top: 12px; border: 1px dashed #cbd5e0; padding: 10px; border-radius: 6px; background: #fafbfc; }
+  details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #4b5563; }
+  details[open] summary { margin-bottom: 10px; }
+  details .row { display: flex; gap: 6px; margin-top: 8px; }
+  details input[type=text] { flex: 1; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 5px; font-size: 13px; }
+  details select { padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 5px; font-size: 13px; background: white; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table th, table td { padding: 9px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+  table th { background: #f3f4f6; font-weight: 600; color: #374151; }
+  table tbody tr:hover { background: #f9fafb; }
+  table .type-cell { font-family: "Consolas", monospace; color: #006633; font-weight: 600; font-size: 12px; }
+  table .original-cell { color: #dc2626; font-family: "Consolas", monospace; }
+  table .token-cell { color: #2563eb; font-family: "Consolas", monospace; font-weight: 600; }
+  .empty-state { padding: 30px; text-align: center; color: #9ca3af; font-style: italic; }
+
+  .stats { display: flex; gap: 14px; margin: 10px 0; flex-wrap: wrap; }
+  .stat-pill { background: #f0fdf4; color: #006633; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+  .stat-pill.warn { background: #fef3c7; color: #92400e; }
+
+  .file-upload { display: inline-block; padding: 8px 14px; background: white; color: #006633; border: 1px solid #006633; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .file-upload:hover { background: #f0fdf4; }
+  .file-upload input { display: none; }
+
+  .help { font-size: 12px; color: #6b7280; margin-top: 6px; }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: #1f2937; color: white; padding: 10px 16px; border-radius: 6px; font-size: 13px; opacity: 0; transform: translateY(10px); transition: all .25s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  footer { text-align: center; padding: 18px; font-size: 12px; color: #6b7280; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔒 Công cụ Khử cá nhân hóa dữ liệu <span class="badge-offline">100% OFFLINE</span></h1>
+  <p>Dùng cho Demo Đào tạo AI VCB GĐ1 · Tuân thủ Điều 12.2 + 14.3 QĐ 503</p>
+</header>
+
+<div class="container">
+
+  <div class="warning-box">
+    <strong>⚠️ Trước khi dùng tool này:</strong> Tool xử lý hoàn toàn trong trình duyệt — không có server, không upload. Nhưng vẫn áp dụng nguyên tắc: <strong>dữ liệu Mật/Tuyệt mật KHÔNG được khử để đưa lên AI công cộng</strong> (Đ12.2 + 14.1). Tool này chỉ phù hợp cho dữ liệu Nội bộ/Hạn chế cần khử để dùng AI công cộng <em>khi không có Copilot M365</em>.
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="mask">1️⃣ Khử cá nhân hóa</button>
+    <button class="tab" data-tab="unmask">2️⃣ Khôi phục (Unmask)</button>
+    <button class="tab" data-tab="mapping">3️⃣ Bảng ánh xạ</button>
+    <button class="tab" data-tab="help">❓ Hướng dẫn</button>
+  </div>
+
+  <!-- TAB 1: MASK -->
+  <div class="panel active" id="panel-mask">
+    <div class="grid-2">
+      <div class="card">
+        <h3>📝 Dữ liệu gốc (paste vào đây)</h3>
+        <textarea id="input" placeholder="Ví dụ: KH Nguyễn Văn An (CIF 87654321, CCCD 012345678901, SĐT 0987654321) muốn cơ cấu khoản vay 1.250.000.000 VND tại CN Hoàn Kiếm..."></textarea>
+        <div class="actions">
+          <button id="btn-mask">🔍 Phát hiện & Khử</button>
+          <button id="btn-clear" class="secondary">Xóa input</button>
+          <button id="btn-sample" class="secondary">📋 Tải mẫu demo</button>
+        </div>
+
+        <details>
+          <summary>➕ Thêm thủ công (tên người, mã chi nhánh, từ khóa…)</summary>
+          <p class="help">Auto-detect chỉ bắt được số/email. Tên người Việt và mã đơn vị cần thêm thủ công.</p>
+          <div class="row">
+            <input type="text" id="manual-value" placeholder="VD: Nguyễn Văn An">
+            <select id="manual-type">
+              <option value="NAME">NAME (tên người)</option>
+              <option value="BRANCH">BRANCH (chi nhánh)</option>
+              <option value="ADDRESS">ADDRESS (địa chỉ)</option>
+              <option value="ORG">ORG (tổ chức)</option>
+              <option value="CUSTOM">CUSTOM</option>
+            </select>
+            <button id="btn-add-manual">+ Thêm</button>
+          </div>
+          <div id="manual-list" style="margin-top:10px;font-size:12px;color:#4b5563"></div>
+        </details>
+      </div>
+
+      <div class="card">
+        <h3>✅ Dữ liệu đã khử <span style="font-weight:400;color:#6b7280;font-size:12px">(an toàn cho AI công cộng)</span></h3>
+        <textarea id="output" readonly placeholder="Output sẽ hiện ở đây sau khi bấm 'Phát hiện & Khử'..."></textarea>
+        <div class="stats" id="stats"></div>
+        <div class="actions">
+          <button id="btn-copy">📋 Copy output</button>
+          <button id="btn-download" class="secondary">⬇ Tải mapping (JSON)</button>
+          <button id="btn-reset" class="danger">🗑 Reset tất cả</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: UNMASK -->
+  <div class="panel" id="panel-unmask">
+    <div class="grid-2">
+      <div class="card">
+        <h3>🔓 Dữ liệu đã khử (paste output từ AI vào đây)</h3>
+        <textarea id="unmask-input" placeholder="Paste kết quả AI trả về (có chứa các token [CCCD_001], [PHONE_001]...)"></textarea>
+        <div class="actions">
+          <label class="file-upload">
+            ⬆ Nạp mapping JSON
+            <input type="file" id="upload-mapping" accept=".json">
+          </label>
+          <button id="btn-unmask">🔓 Khôi phục dữ liệu gốc</button>
+        </div>
+        <p class="help">💡 Mẹo: Nếu bạn vừa khử ở Tab 1 và mapping còn trong session, bấm "Khôi phục" thẳng — không cần nạp file.</p>
+      </div>
+
+      <div class="card">
+        <h3>📄 Dữ liệu gốc đã khôi phục</h3>
+        <textarea id="unmask-output" readonly></textarea>
+        <div class="actions">
+          <button id="btn-copy-unmask">📋 Copy</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: MAPPING -->
+  <div class="panel" id="panel-mapping">
+    <div class="card">
+      <h3>📊 Bảng ánh xạ hiện tại</h3>
+      <div class="stats" id="mapping-stats"></div>
+      <div id="mapping-table-wrap"></div>
+      <div class="actions" style="margin-top:14px">
+        <button id="btn-download-2" class="secondary">⬇ Tải mapping (JSON)</button>
+        <button id="btn-clear-mapping" class="danger">🗑 Xóa toàn bộ ánh xạ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: HELP -->
+  <div class="panel" id="panel-help">
+    <div class="card">
+      <h3>📖 Hướng dẫn sử dụng nhanh</h3>
+      <ol style="padding-left:20px;line-height:2">
+        <li><strong>Tab "Khử cá nhân hóa":</strong> Paste dữ liệu gốc → bấm <em>Phát hiện & Khử</em> → tool sẽ tự tìm CCCD/CMND/SĐT/Email/CIF/Số tiền và thay bằng token <code>[CCCD_001]</code>...</li>
+        <li><strong>Thêm thủ công:</strong> Tên người Việt khó auto-detect — bấm vào panel <em>Thêm thủ công</em>, gõ tên + chọn loại + bấm <em>+ Thêm</em>.</li>
+        <li><strong>Copy output</strong> → paste vào ChatGPT/Claude/Gemini để xử lý.</li>
+        <li><strong>Tab "Khôi phục":</strong> Paste kết quả từ AI → bấm <em>Khôi phục</em> → tool sẽ thay token ngược lại thành dữ liệu gốc.</li>
+        <li><strong>Lưu mapping:</strong> Bấm <em>⬇ Tải mapping (JSON)</em> để lưu file. Khi mở tool ở phiên mới → nạp lại file để Unmask.</li>
+      </ol>
+
+      <h3 style="margin-top:18px">🔍 Các loại PII tool tự phát hiện</h3>
+      <table style="margin-top:8px">
+        <thead><tr><th>Loại</th><th>Pattern</th><th>Ví dụ</th><th>Token</th></tr></thead>
+        <tbody>
+          <tr><td class="type-cell">NAME</td><td>Họ Việt (Nguyễn/Trần/Lê…) + 1–3 từ viết hoa <strong>HOẶC</strong> sau "KH/Anh/Chị/Ông/Bà…"</td><td>Nguyễn Văn An · Anh Hùng</td><td class="token-cell">[NAME_001]</td></tr>
+          <tr><td class="type-cell">CCCD</td><td>12 chữ số</td><td>012345678901</td><td class="token-cell">[CCCD_001]</td></tr>
+          <tr><td class="type-cell">CMND</td><td>9 chữ số</td><td>012345678</td><td class="token-cell">[CMND_001]</td></tr>
+          <tr><td class="type-cell">PHONE</td><td>0 + 9 chữ số (VN)</td><td>0987654321</td><td class="token-cell">[PHONE_001]</td></tr>
+          <tr><td class="type-cell">EMAIL</td><td>x@y.z</td><td>khach@vcb.com.vn</td><td class="token-cell">[EMAIL_001]</td></tr>
+          <tr><td class="type-cell">CIF</td><td>CIF + 6–10 chữ số</td><td>CIF 87654321</td><td class="token-cell">[CIF_001]</td></tr>
+          <tr><td class="type-cell">ACCOUNT</td><td>10, 11, 13–16 chữ số liền nhau</td><td>0123456789012</td><td class="token-cell">[ACCOUNT_001]</td></tr>
+          <tr><td class="type-cell">MONEY</td><td>Số có dấu , hoặc . + đơn vị VND/đồng</td><td>1.250.000.000 VND</td><td class="token-cell">[MONEY_001]</td></tr>
+          <tr><td class="type-cell">DATE</td><td>dd/mm/yyyy hoặc dd-mm-yyyy</td><td>30/06/2026</td><td class="token-cell">[DATE_001]</td></tr>
+        </tbody>
+      </table>
+      <p class="help" style="margin-top:8px">⚠️ <strong>Lưu ý NAME:</strong> Tool chỉ bắt được tên có (1) bắt đầu bằng họ Việt phổ biến HOẶC (2) đứng sau từ xưng hô. Tên người nước ngoài, tên không có honorific, hoặc tên dạng viết tắt — vẫn cần <strong>thêm thủ công</strong>.</p>
+
+      <h3 style="margin-top:18px">⚠️ Cảnh báo ATTT</h3>
+      <ul style="padding-left:20px;line-height:1.9">
+        <li>Tool chạy 100% trong trình duyệt — không có server, không gửi dữ liệu đi đâu.</li>
+        <li><strong>Mapping JSON</strong> chứa dữ liệu gốc — bảo quản như tài liệu nội bộ, KHÔNG gửi qua email/Slack.</li>
+        <li>Sau khi dùng xong: bấm <em>Reset tất cả</em> để xóa state trong tab.</li>
+        <li>Tool KHÔNG thay thế việc đánh giá thủ công — kiểm tra lại output trước khi gửi lên AI.</li>
+        <li>Dữ liệu <strong>Mật / Tuyệt mật</strong> (M&A, chiến lược, lương CBNV) — <strong>KHÔNG</strong> dùng tool này để khử rồi đưa lên AI công cộng (vi phạm Điều 12.2 + 14.1).</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Tool nội bộ · Demo Đào tạo AI VCB GĐ1 · v1.0 · Chạy offline trên trình duyệt
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============ STATE ============
+let mappings = {};   // {originalValue: {token, type, manual}}
+let counters = {};   // {type: nextNumber}
+let manualEntries = []; // [{value, type}]
+
+// ============ PATTERNS (priority: lower = process first) ============
+// VN surnames list — 40 phổ biến nhất (cover ~95% dân số)
+const VN_SURNAMES = 'Nguyễn|Trần|Lê|Phạm|Hoàng|Huỳnh|Phan|Vũ|Võ|Đặng|Bùi|Đỗ|Hồ|Ngô|Dương|Lý|Đào|Đoàn|Vương|Trịnh|Đinh|Lâm|Tô|Tạ|Mai|Cao|Lưu|La|Trương|Chu|Quách|Triệu|Đàm|Thái|Phùng|Tôn|Hà|Khúc|Châu|Bạch';
+
+const PATTERNS = [
+  // NAME — surname-based: "Nguyễn Văn A" anywhere in text
+  { type: 'NAME', priority: 0, regex: new RegExp(`\\b(?:${VN_SURNAMES})(?:\\s+\\p{Lu}\\p{Ll}*){1,3}\\b`, 'gu') },
+  // NAME — honorific-based: catches names after KH/Anh/Chị/Ông/Bà...
+  { type: 'NAME', priority: 0, regex: /(?<=\b(?:KH|Khách hàng|Anh|Chị|Ông|Bà|Cô|Chú|CBNV|Mr|Mrs|Ms|Dr)\.?\s+)\p{Lu}\p{Ll}*(?:\s+\p{Lu}\p{Ll}*){0,3}\b/gu },
+
+  { type: 'EMAIL',   priority: 1, regex: /\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/g },
+  { type: 'CIF',     priority: 1, regex: /\bCIF[\s:]*(\d{6,10})\b/gi, captureGroup: 0 },
+  { type: 'MONEY',   priority: 1, regex: /\b\d{1,3}(?:[.,]\d{3}){1,4}\s*(?:VND|đồng|đ|VNĐ)\b/gi },
+  { type: 'DATE',    priority: 1, regex: /\b(?:0?[1-9]|[12]\d|3[01])[\/\-](?:0?[1-9]|1[0-2])[\/\-](?:19|20)\d{2}\b/g },
+  { type: 'PHONE',   priority: 2, regex: /(?<!\d)0[3-9]\d{8}(?!\d)/g },
+  { type: 'CCCD',    priority: 3, regex: /(?<!\d)\d{12}(?!\d)/g },
+  { type: 'CMND',    priority: 4, regex: /(?<!\d)\d{9}(?!\d)/g },
+  { type: 'ACCOUNT', priority: 5, regex: /(?<!\d)\d{10,16}(?!\d)/g },
+];
+
+// ============ HELPERS ============
+function $(id) { return document.getElementById(id); }
+function escapeRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+function getOrCreateToken(value, type, manual = false) {
+  if (mappings[value]) return mappings[value].token;
+  counters[type] = (counters[type] || 0) + 1;
+  const token = `[${type}_${String(counters[type]).padStart(3, '0')}]`;
+  mappings[value] = { token, type, manual };
+  return token;
+}
+
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ============ MASKING LOGIC ============
+function maskText() {
+  const input = $('input').value;
+  if (!input.trim()) { showToast('⚠️ Chưa có dữ liệu input'); return; }
+
+  let working = input;
+
+  // STEP 1: Apply manual replacements first (case-sensitive, longest first to avoid partial)
+  const sortedManual = [...manualEntries].sort((a, b) => b.value.length - a.value.length);
+  for (const m of sortedManual) {
+    const token = getOrCreateToken(m.value, m.type, true);
+    working = working.split(m.value).join(token);
+  }
+
+  // STEP 2: Run regex patterns in priority order, collecting matches
+  let allMatches = [];
+  for (const p of PATTERNS) {
+    const re = new RegExp(p.regex.source, p.regex.flags);
+    let m;
+    while ((m = re.exec(working)) !== null) {
+      // Skip if inside an existing token [XYZ_001]
+      const before = working.slice(Math.max(0, m.index - 1), m.index);
+      const after = working.slice(m.index + m[0].length, m.index + m[0].length + 1);
+      // crude check: if match is inside [ ... ]
+      const lastBracket = working.lastIndexOf('[', m.index);
+      const lastClose = working.lastIndexOf(']', m.index);
+      if (lastBracket > lastClose) continue; // inside a token
+      allMatches.push({
+        start: m.index, end: m.index + m[0].length,
+        value: m[0], type: p.type, priority: p.priority
+      });
+    }
+  }
+
+  // sort by start then priority
+  allMatches.sort((a, b) => a.start - b.start || a.priority - b.priority);
+
+  // remove overlapping (keep first / lower priority)
+  const filtered = [];
+  let lastEnd = -1;
+  for (const m of allMatches) {
+    if (m.start >= lastEnd) {
+      filtered.push(m);
+      lastEnd = m.end;
+    }
+  }
+
+  // build output, also create mapping
+  let output = '';
+  let cursor = 0;
+  for (const m of filtered) {
+    output += working.slice(cursor, m.start);
+    output += getOrCreateToken(m.value, m.type);
+    cursor = m.end;
+  }
+  output += working.slice(cursor);
+
+  $('output').value = output;
+  renderStats();
+  renderMappingTable();
+  showToast('✅ Đã khử ' + filtered.length + ' giá trị nhạy cảm');
+}
+
+// ============ UNMASKING ============
+function unmaskText() {
+  const masked = $('unmask-input').value;
+  if (!masked.trim()) { showToast('⚠️ Chưa có dữ liệu input'); return; }
+  if (Object.keys(mappings).length === 0) {
+    showToast('⚠️ Chưa có mapping — nạp file JSON trước');
+    return;
+  }
+  let result = masked;
+  // Sort tokens by length desc to avoid partial replacement (e.g. [PHONE_001] vs [PHONE_0011])
+  const entries = Object.entries(mappings).sort((a, b) => b[1].token.length - a[1].token.length);
+  let replaced = 0;
+  for (const [original, info] of entries) {
+    const before = result;
+    result = result.split(info.token).join(original);
+    if (before !== result) replaced++;
+  }
+  $('unmask-output').value = result;
+  showToast('✅ Đã khôi phục ' + replaced + ' giá trị');
+}
+
+// ============ MANUAL ENTRIES ============
+function addManual() {
+  const v = $('manual-value').value.trim();
+  const t = $('manual-type').value;
+  if (!v) { showToast('⚠️ Chưa nhập giá trị'); return; }
+  if (manualEntries.some(m => m.value === v)) { showToast('⚠️ Đã có trong danh sách'); return; }
+  manualEntries.push({ value: v, type: t });
+  $('manual-value').value = '';
+  renderManualList();
+  showToast('✅ Đã thêm: ' + v + ' → ' + t);
+}
+
+function removeManual(idx) {
+  manualEntries.splice(idx, 1);
+  renderManualList();
+}
+
+function renderManualList() {
+  const wrap = $('manual-list');
+  if (manualEntries.length === 0) { wrap.innerHTML = ''; return; }
+  wrap.innerHTML = '<strong>Đã thêm thủ công:</strong> ' + manualEntries.map((m, i) =>
+    `<span style="display:inline-block;background:#fef3c7;padding:2px 8px;border-radius:10px;margin:3px 4px 0 0;font-size:12px">${m.value} <em>(${m.type})</em> <a href="#" onclick="removeManual(${i});return false" style="color:#dc2626;text-decoration:none;font-weight:700;margin-left:4px">×</a></span>`
+  ).join('');
+}
+
+// ============ TABLE / STATS ============
+function renderStats() {
+  const counts = {};
+  for (const info of Object.values(mappings)) {
+    counts[info.type] = (counts[info.type] || 0) + 1;
+  }
+  $('stats').innerHTML = Object.entries(counts).map(([t, c]) =>
+    `<span class="stat-pill">${t}: ${c}</span>`
+  ).join('') || '<span class="stat-pill warn">Chưa có mapping</span>';
+}
+
+function renderMappingTable() {
+  const wrap = $('mapping-table-wrap');
+  const entries = Object.entries(mappings);
+  const counts = {};
+  for (const info of Object.values(mappings)) {
+    counts[info.type] = (counts[info.type] || 0) + 1;
+  }
+  $('mapping-stats').innerHTML =
+    `<span class="stat-pill">Tổng: ${entries.length} mapping</span>` +
+    Object.entries(counts).map(([t, c]) => `<span class="stat-pill">${t}: ${c}</span>`).join('');
+
+  if (entries.length === 0) {
+    wrap.innerHTML = '<div class="empty-state">Chưa có mapping — chạy "Khử cá nhân hóa" ở Tab 1 trước.</div>';
+    return;
+  }
+
+  let html = '<table><thead><tr><th>#</th><th>Loại</th><th>Token</th><th>Giá trị gốc</th><th>Nguồn</th></tr></thead><tbody>';
+  entries.forEach(([original, info], i) => {
+    html += `<tr>
+      <td>${i + 1}</td>
+      <td class="type-cell">${info.type}</td>
+      <td class="token-cell">${info.token}</td>
+      <td class="original-cell">${escapeHtml(original)}</td>
+      <td style="color:#6b7280;font-size:12px">${info.manual ? '✋ Thủ công' : '🤖 Auto-detect'}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function escapeHtml(s) {
+  return s.replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ============ I/O ============
+function downloadMapping() {
+  if (Object.keys(mappings).length === 0) { showToast('⚠️ Chưa có mapping để tải'); return; }
+  const data = {
+    version: '1.0',
+    createdAt: new Date().toISOString(),
+    mappings: mappings,
+    counters: counters,
+    manualEntries: manualEntries
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'vcb_masking_mapping_' + Date.now() + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('✅ Đã tải mapping JSON');
+}
+
+function loadMapping(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.mappings) {
+        mappings = data.mappings;
+        counters = data.counters || {};
+        manualEntries = data.manualEntries || [];
+        renderManualList();
+        renderStats();
+        renderMappingTable();
+        showToast('✅ Đã nạp ' + Object.keys(mappings).length + ' mapping');
+      } else {
+        showToast('❌ File JSON không đúng định dạng');
+      }
+    } catch (err) {
+      showToast('❌ Lỗi đọc file: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function resetAll() {
+  if (!confirm('Xóa toàn bộ mapping, input, output và danh sách thủ công?')) return;
+  mappings = {};
+  counters = {};
+  manualEntries = [];
+  $('input').value = '';
+  $('output').value = '';
+  $('unmask-input').value = '';
+  $('unmask-output').value = '';
+  renderManualList();
+  renderStats();
+  renderMappingTable();
+  showToast('🗑 Đã reset');
+}
+
+function clearMappingOnly() {
+  if (!confirm('Xóa toàn bộ mapping (giữ input/output)?')) return;
+  mappings = {};
+  counters = {};
+  manualEntries = [];
+  renderManualList();
+  renderStats();
+  renderMappingTable();
+  showToast('🗑 Đã xóa mapping');
+}
+
+function copyText(elementId) {
+  const v = $(elementId).value;
+  if (!v) { showToast('⚠️ Không có gì để copy'); return; }
+  navigator.clipboard.writeText(v).then(() => showToast('📋 Đã copy')).catch(() => {
+    // fallback
+    $(elementId).select(); document.execCommand('copy');
+    showToast('📋 Đã copy');
+  });
+}
+
+function loadSample() {
+  $('input').value = `Anh Hùng ơi,
+KH Nguyễn Văn An (CIF 87654321, CCCD 012345678901, SĐT 0987654321,
+email an.nv@example.com) muốn cơ cấu khoản vay 1.250.000.000 VND
+tại CN Hoàn Kiếm. Số TK 0123456789012, hạn cuối 30/06/2026.
+KH có quan hệ tốt, lịch sử trả nợ ổn định nhưng tháng vừa rồi gặp
+khó khăn dòng tiền. Anh giúp em soạn email phản hồi lịch sự,
+đề nghị KH gửi phương án trả nợ mới trước ngày 05/06/2026.
+
+Đồng nghiệp xử lý: Trần Thị Bình (mã NV 12345),
+liên hệ binh.tt@vcb.com.vn hoặc 0912345678.`;
+  // Pre-add manual entries — chỉ tên đơn vị (tool auto-detect được tên người Việt qua surname/honorific)
+  manualEntries = [
+    { value: 'CN Hoàn Kiếm', type: 'BRANCH' },
+  ];
+  renderManualList();
+  showToast('📋 Đã tải mẫu — tool sẽ tự bắt tên người (qua họ Việt + honorific). Bấm "Phát hiện & Khử".');
+}
+
+// ============ TAB SWITCHING ============
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    $('panel-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'mapping') renderMappingTable();
+  };
+});
+
+// ============ BINDINGS ============
+$('btn-mask').onclick = maskText;
+$('btn-clear').onclick = () => { $('input').value = ''; $('output').value = ''; };
+$('btn-sample').onclick = loadSample;
+$('btn-add-manual').onclick = addManual;
+$('manual-value').addEventListener('keypress', e => { if (e.key === 'Enter') addManual(); });
+$('btn-copy').onclick = () => copyText('output');
+$('btn-copy-unmask').onclick = () => copyText('unmask-output');
+$('btn-download').onclick = downloadMapping;
+$('btn-download-2').onclick = downloadMapping;
+$('btn-unmask').onclick = unmaskText;
+$('btn-reset').onclick = resetAll;
+$('btn-clear-mapping').onclick = clearMappingOnly;
+$('upload-mapping').onchange = e => { if (e.target.files[0]) loadMapping(e.target.files[0]); };
+
+// init
+renderStats();
+renderMappingTable();
+</script>
+</body>
+</html>
